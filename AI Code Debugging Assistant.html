@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Code Debugging Assistant</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1b1f2a;--mute:#5d6678;--line:#e1e5ee;--acc:#4f46e5;--accink:#fff;--bad:#c62828;--badbg:#fdecec;--good:#1b7f3b;--goodbg:#e8f6ec;--warn:#9a6700;--warnbg:#fff4d6;--code:#0f1424;--codeink:#e6e9f5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e111a;--card:#171b27;--ink:#e8ebf5;--mute:#9aa3b8;--line:#2a3042;--acc:#818cf8;--accink:#0e111a;--bad:#ff8a80;--badbg:#3a1d1f;--good:#7ddc9a;--goodbg:#173325;--warn:#f5c04a;--warnbg:#3a2f12}}
+:root[data-theme="dark"]{--bg:#0e111a;--card:#171b27;--ink:#e8ebf5;--mute:#9aa3b8;--line:#2a3042;--acc:#818cf8;--accink:#0e111a;--bad:#ff8a80;--badbg:#3a1d1f;--good:#7ddc9a;--goodbg:#173325;--warn:#f5c04a;--warnbg:#3a2f12}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 20px 6px;max-width:1200px;margin:0 auto}
+h1{margin:0;font-size:24px}
+header p{margin:4px 0 0;color:var(--mute)}
+main{max-width:1200px;margin:0 auto;padding:14px 20px 40px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+h2{font-size:15px;margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:10px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+textarea{resize:vertical}
+#code{min-height:260px}#err{min-height:70px}
+select{font-family:inherit;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:140px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--card);color:var(--ink);padding:9px;cursor:pointer;font:inherit;font-size:14px}
+.seg button.on{background:var(--acc);color:var(--accink);font-weight:600}
+.btn{border:0;border-radius:8px;background:var(--acc);color:var(--accink);padding:11px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.muted{color:var(--mute)}
+.issue{border:1px solid var(--line);border-left:4px solid var(--bad);border-radius:8px;padding:10px 12px;margin:8px 0}
+.issue.warning{border-left-color:var(--warn)}.issue.info{border-left-color:var(--acc)}
+.issue b{display:block}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--badbg);color:var(--bad);margin-right:6px;font-weight:600}
+.warning .tag{background:var(--warnbg);color:var(--warn)}.info .tag{background:var(--line);color:var(--mute)}
+.scroll{overflow-x:auto}
+pre.diff{margin:0;background:var(--code);color:var(--codeink);border-radius:8px;padding:10px 0;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;min-width:max-content}
+.dl{display:block;padding:0 12px;white-space:pre}.dl.add{background:rgba(46,160,67,.28)}.dl.del{background:rgba(248,81,73,.28)}
+.hint{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--bg);padding:1px 5px;border-radius:4px}
+.msg{padding:10px 12px;border-radius:8px;background:var(--badbg);color:var(--bad);margin-top:12px}
+.sum{background:var(--goodbg);color:var(--good);padding:10px 12px;border-radius:8px;font-weight:600}
+ul{padding-left:20px;margin:6px 0}
+.sec{margin-top:16px}
+</style>
+</head>
+<body>
+<header>
+<h1>🐞 AI Code Debugging Assistant</h1>
+<p>Paste your code, get plain-language explanations, a fix with diff, test cases and tips.</p>
+</header>
+<main>
+<section class="card">
+<h2>Your code</h2>
+<div class="row">
+<div><label for="lang">Language</label>
+<select id="lang"><option>Python</option><option>JavaScript</option><option>Java</option><option>C</option><option>C++</option><option>TypeScript</option><option>Go</option><option>SQL</option></select></div>
+<div><label>Mode</label><div class="seg"><button id="mFull" class="on" type="button">Full analysis</button><button id="mLearn" type="button">Learning mode</button></div></div>
+</div>
+<label for="code">Code (or load a .txt/.py/.js file)</label>
+<textarea id="code" spellcheck="false" placeholder="Paste your code here…"></textarea>
+<label for="file">Upload file</label>
+<input id="file" type="file" accept=".txt,.py,.js,.ts,.java,.c,.cpp,.go,.sql">
+<label for="err">Error message or stack trace (optional)</label>
+<textarea id="err" spellcheck="false" placeholder="e.g. IndexError: list index out of range"></textarea>
+<div class="actions">
+<button class="btn" id="go" type="button">Debug my code</button>
+<button class="btn ghost" id="demo" type="button">Load example</button>
+</div>
+<div id="msg"></div>
+</section>
+<section class="card" id="out"><h2>Results</h2><p class="muted">Results will appear here after you run the analysis.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let mode="full",sample=null;
+const EXAMPLE=`def average(nums):
+    total = 0
+    for i in range(len(nums) + 1):
+        total += nums[i]
+    return total / len(nums)
+
+print(average([4, 8, 15, 16]))`;
+function setMode(m){mode=m;$("mFull").classList.toggle("on",m==="full");$("mLearn").classList.toggle("on",m==="learn")}
+$("mFull").onclick=()=>setMode("full");$("mLearn").onclick=()=>setMode("learn");
+$("demo").onclick=()=>{$("lang").value="Python";$("code").value=EXAMPLE;$("err").value="IndexError: list index out of range"};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$("code").value=String(r.result).slice(0,20000)};r.readAsText(f)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function diffLines(a,b){
+  const A=a.split("\n"),B=b.split("\n"),n=A.length,m=B.length;
+  const L=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];let i=0,j=0;
+  while(i<n&&j<m){if(A[i]===B[j]){out.push([" ",A[i]]);i++;j++}else if(L[i+1][j]>=L[i][j+1]){out.push(["-",A[i++]])}else{out.push(["+",B[j++]])}}
+  while(i<n)out.push(["-",A[i++]]);while(j<m)out.push(["+",B[j++]]);
+  return out;
+}
+function render(r){
+  const learn=mode==="learn";
+  let h='<h2>Results</h2>';
+  h+='<div class="sum">'+esc(r.summary||"Analysis complete")+'</div>';
+  h+='<div class="sec"><h2>Issues found ('+(r.issues||[]).length+')</h2>';
+  (r.issues||[]).forEach(x=>{const s=["error","warning","info"].includes(x.severity)?x.severity:"error";
+    h+='<div class="issue '+s+'"><span class="tag">'+esc(s)+(x.line?" · line "+esc(x.line):"")+'</span><b>'+esc(x.title)+'</b>'+esc(x.explanation)+'</div>'});
+  if(!(r.issues||[]).length)h+='<p class="muted">No issues detected.</p>';
+  h+='</div>';
+  if(learn){
+    h+='<div class="sec"><h2>Hints</h2><div id="hints"></div><button class="btn ghost" id="nextHint" type="button">Show hint 1</button></div>';
+    h+='<div class="sec" id="fixBox" hidden></div>';
+  }else{h+=fixHTML(r)}
+  if((r.tests||[]).length){
+    h+='<div class="sec"><h2>Test cases to verify the fix</h2><div class="scroll"><table><tr><th>Test</th><th>Input</th><th>Expected</th></tr>';
+    r.tests.forEach(t=>{h+='<tr><td>'+esc(t.name)+'</td><td><code>'+esc(t.input)+'</code></td><td><code>'+esc(t.expected)+'</code></td></tr>'});
+    h+='</table></div></div>';
+  }
+  h+='<div class="sec"><h2>Complexity &amp; quality tips</h2>';
+  if(r.complexity)h+='<p><b>Complexity:</b> '+esc(r.complexity)+'</p>';
+  h+='<ul>'+(r.tips||[]).map(t=>'<li>'+esc(t)+'</li>').join("")+'</ul></div>';
+  $("out").innerHTML=h;
+  if(learn){
+    let k=0;const hs=r.hints||[];
+    $("nextHint").onclick=()=>{
+      if(k<hs.length){k++;const d=document.createElement("div");d.className="hint";d.innerHTML="<b>Hint "+k+":</b> "+esc(hs[k-1]);$("hints").appendChild(d);
+        $("nextHint").textContent=k<hs.length?"Show hint "+(k+1):"Reveal the fix"}
+      else{$("fixBox").innerHTML=fixHTML(r);$("fixBox").hidden=false;$("nextHint").hidden=true}
+    };
+  }
+}
+function fixHTML(r){
+  const orig=$("code").value;let h='<div class="sec"><h2>Suggested fix</h2>';
+  h+='<p>'+esc(r.fix_explanation)+'</p><div class="scroll"><pre class="diff">';
+  diffLines(orig,r.fixed_code||"").forEach(([t,l])=>{h+='<span class="dl '+(t==="+"?"add":t==="-"?"del":"")+'">'+(t===" "?"  ":t+" ")+esc(l)+'</span>'});
+  h+='</pre></div></div>';return h;
+}
+$("go").onclick=async()=>{
+  const code=$("code").value.trim();
+  $("msg").innerHTML="";
+  if(!code){$("msg").innerHTML='<div class="msg">Please paste some code first.</div>';return}
+  if(!sample)sample=await claude.use("sample");
+  if(!sample){$("msg").innerHTML='<div class="msg">The AI is not available in this view. Open the published page in claude.ai to use it.</div>';return}
+  $("go").disabled=true;$("go").textContent="Analysing…";
+  $("out").innerHTML='<h2>Results</h2><p class="muted">Analysing your code…</p>';
+  const prompt=`You are an expert code debugger. Language: ${$("lang").value}.
+CODE:\n${code}\n\nERROR MESSAGE (may be empty):\n${$("err").value||"(none)"}\n
+Find every bug (syntax, logic, edge cases, risky patterns). Return ONLY JSON with keys:
+summary (one sentence), issues (array of {line:number|null,severity:"error"|"warning"|"info",title,explanation in plain language}),
+hints (exactly 3 progressive hints: 1 where to look, 2 what is wrong, 3 almost the fix, without full code),
+fixed_code (the complete corrected code), fix_explanation (why the fix works), tests (3-5 edge-case {name,input,expected}),
+tips (2-4 short quality tips), complexity (time and space of the fixed code, one line).`;
+  try{
+    const r=await sample.json(prompt,{cache:false,modelTier:"default"});
+    render(r);
+  }catch(e){
+    $("out").innerHTML='<h2>Results</h2><p class="muted">Results will appear here after you run the analysis.</p>';
+    $("msg").innerHTML='<div class="msg">'+(e&&e.code==="not_granted"?"Permission to use the AI was declined.":e&&e.code==="rate_limited"?"Too many requests. Please wait a moment and try again.":"Something went wrong. Please try again.")+'</div>';
+  }
+  $("go").disabled=false;$("go").textContent="Debug my code";
+};
+</script>
+</body>
+</html>
